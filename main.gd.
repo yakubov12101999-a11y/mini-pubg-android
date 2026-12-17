@@ -1,0 +1,129 @@
+
+extends Node3D
+
+var hp = 100
+var kills = 0
+var ammo = 30
+var player_speed = 8.0
+var bots = []
+var joystick = Vector2.ZERO
+var shoot_timer = 0.0
+
+var player: CharacterBody3D
+var camera_3d: Camera3D
+var hud: Label
+
+func _ready():
+    create_world()
+    create_player()
+    create_bots()
+    create_hud()
+
+func create_world():
+    var ground = MeshInstance3D.new()
+    var mesh = PlaneMesh.new()
+    mesh.size = Vector2(180, 180)
+    ground.mesh = mesh
+    var mat = StandardMaterial3D.new()
+    mat.albedo_color = Color(0.25, 0.48, 0.22)
+    ground.material_override = mat
+    add_child(ground)
+
+    for i in range(35):
+        var house = MeshInstance3D.new()
+        var box = BoxMesh.new()
+        box.size = Vector3(6, 4, 6)
+        house.mesh = box
+        house.position = Vector3(randf_range(-75, 75), 2, randf_range(-75, 75))
+        var wall = StandardMaterial3D.new()
+        wall.albedo_color = Color(0.55, 0.38, 0.22)
+        house.material_override = wall
+        add_child(house)
+
+func create_player():
+    player = CharacterBody3D.new()
+    var body = MeshInstance3D.new()
+    var mesh = CapsuleMesh.new()
+    mesh.height = 2
+    body.mesh = mesh
+    player.add_child(body)
+    player.position = Vector3(0, 1, 0)
+    add_child(player)
+
+    camera_3d = Camera3D.new()
+    camera_3d.position = Vector3(0, 6, 10)
+    camera_3d.rotation_degrees.x = -25
+    player.add_child(camera_3d)
+    camera_3d.current = true
+
+func create_bots():
+    for i in range(20):
+        var bot = MeshInstance3D.new()
+        var mesh = CapsuleMesh.new()
+        mesh.height = 2
+        bot.mesh = mesh
+        bot.position = Vector3(randf_range(-70, 70), 1, randf_range(-70, 70))
+        var mat = StandardMaterial3D.new()
+        mat.albedo_color = Color.RED
+        bot.material_override = mat
+        add_child(bot)
+        bots.append(bot)
+
+func create_hud():
+    var layer = CanvasLayer.new()
+    add_child(layer)
+    hud = Label.new()
+    hud.position = Vector2(25, 25)
+    hud.add_theme_font_size_override("font_size", 28)
+    layer.add_child(hud)
+
+func _physics_process(delta):
+    if player == null:
+        return
+
+    var direction = Vector3.ZERO
+    direction.x = Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left")
+    direction.z = Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
+    direction += Vector3(joystick.x, 0, joystick.y)
+
+    if direction.length() > 1:
+        direction = direction.normalized()
+
+    player.velocity.x = direction.x * player_speed
+    player.velocity.z = direction.z * player_speed
+    player.move_and_slide()
+
+    shoot_timer -= delta
+
+    for bot in bots:
+        if not is_instance_valid(bot):
+            continue
+        var d = bot.global_position.distance_to(player.global_position)
+        if d > 3:
+            bot.global_position += (player.global_position - bot.global_position).normalized() * delta * 2
+
+    hud.text = "MINI PUBG 3D\nHP: %d\nПатроны: %d\nУбийства: %d\nВрагов: %d" % [hp, ammo, kills, bots.size()]
+
+func shoot():
+    if ammo > 0 and shoot_timer <= 0:
+        ammo -= 1
+        shoot_timer = 0.15
+
+        var closest = null
+        var best = 35.0
+
+        for bot in bots:
+            if is_instance_valid(bot):
+                var d = camera_3d.global_position.distance_to(bot.global_position)
+                if d < best:
+                    best = d
+                    closest = bot
+
+        if closest != null:
+            closest.queue_free()
+            bots.erase(closest)
+            kills += 1
+
+func _unhandled_input(event):
+    if event is InputEventScreenTouch and event.pressed:
+        shoot()
