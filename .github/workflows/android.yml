@@ -1,0 +1,31 @@
+
+name: Build Mini PUBG APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check project
+        run: godot --headless --editor --path . --quit
+
+      - name: Build Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/MiniPUBG.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mini-PUBG-APK
+          path: build/MiniPUBG.apk
+          
